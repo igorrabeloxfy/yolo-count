@@ -208,6 +208,8 @@ def run(
     line_thickness: int = 2,
     track_thickness: int = 2,
     region_thickness: int = 2,
+    skip_frames: int = 1,
+    batch_size: int = 1,
 ) -> None:
     """
     Run object detection and counting within specified regions using YOLO and ByteTrack.
@@ -253,6 +255,14 @@ def run(
         print(f"  Centro: ({region['polygon'].centroid.x:.1f}, {region['polygon'].centroid.y:.1f})")
     print("========================")
     
+    # Informações sobre otimização
+    if skip_frames > 1:
+        print(f"🚀 OTIMIZAÇÃO ATIVADA: Processando 1 a cada {skip_frames} frames")
+        print(f"   Redução de processamento: {((skip_frames-1)/skip_frames)*100:.1f}%")
+    else:
+        print("📊 Processando todos os frames (sem otimização)")
+    print("========================")
+    
     # Limpar o tracking de objetos
     tracked_objects.clear()
     
@@ -290,6 +300,13 @@ def run(
         if not success:
             break
         vid_frame_count += 1
+
+        # Skip frames if skip_frames > 1
+        if skip_frames > 1 and (vid_frame_count - 1) % skip_frames != 0:
+            # Still write the frame to output if save_img is enabled
+            if save_img:
+                video_writer.write(frame)
+            continue
 
         # Extract the results
         results = model.track(frame, persist=True, classes=classes, conf=0.1)
@@ -458,6 +475,8 @@ def parse_opt() -> argparse.Namespace:
     parser.add_argument("--line-thickness", type=int, default=2, help="bounding box thickness")
     parser.add_argument("--track-thickness", type=int, default=2, help="Tracking line thickness")
     parser.add_argument("--region-thickness", type=int, default=4, help="Region thickness")
+    parser.add_argument("--skip-frames", type=int, default=1, help="Process every N frames (1=all frames, 2=every other frame, etc.)")
+    parser.add_argument("--batch-size", type=int, default=1, help="Number of frames to process in batch (experimental)")
 
     return parser.parse_args()
 
